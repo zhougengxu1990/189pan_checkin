@@ -235,8 +235,11 @@ class TianYiCloudBot:
         results = {
             'account_id': self.account_id,
             'login': '',
+            'login_success': False,
             'sign_in': '',
-            'draws': []
+            'sign_in_success': False,
+            'draws': [],
+            'draw_successes': []
         }
 
         # 登录
@@ -245,10 +248,12 @@ class TianYiCloudBot:
             return results
 
         results['login'] = '登录成功'
+        results['login_success'] = True
 
         # 签到
         sign_success, sign_msg = self.sign_in()
         results['sign_in'] = sign_msg
+        results['sign_in_success'] = True
 
         # 抽奖
         for i, draw_url in enumerate(Config.DRAW_URLS, 1):
@@ -257,6 +262,7 @@ class TianYiCloudBot:
 
             draw_success, draw_msg = self.draw_prize(i, draw_url)
             results['draws'].append(draw_msg)
+            results['draw_success'].append(draw_success)
 
         return results
 
@@ -282,6 +288,94 @@ def load_accounts() -> List[Tuple[str, str]]:
 
     return list(zip(usernames, passwords))
 
+# 发送telegram消息
+def do_send_telegram_message(message: str) -> bool:
+    """发送 Telegram 通知；未配置时自动跳过"""
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+
+    if not token or not chat_id:
+        print("[Telegram] 未配置通知参数，跳过发送")
+        return False
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+    try:
+        response = requests.post(
+            url,
+            data={
+                "chat_id": chat_id,
+                "text": message
+            },
+            timeout=15
+        )
+        response.raise_for_status()
+
+        result = response.json()
+        if not result.get("ok"):
+            raise RuntimeError(result.get("description", "发送失败"))
+
+        print("[Telegram] 通知发送成功")
+        return True
+
+    except Exception as e:
+        print(f"[Telegram] 通知发送失败: {e}")
+        return False
+
+def send_telegram_results(all_results: []) -> bool:
+    # Telegram 通知汇总
+    message_lines = [
+        "☁️ 天翼云盘签到结果",
+        f"📅 时间：{end_time.strftime('%Y-%m-%d %H:%M:%S')}",
+        f"👤 账号数量：{len(all_results)}",
+        ""
+    ]
+
+    success_count = 0
+    failure_count = 0
+
+    for result in all_results:
+        account = result['account_id']
+
+        message_lines.append(f"【{account}】")
+
+        if not result['login_success']:
+            message_lines.append("❌ 登录失败")
+            failure_count += 1
+            message_lines.append("")
+            continue
+
+        message_lines.append("✅ 登录成功")
+
+        if result['sign_in_success']:
+            message_lines.append(f"✅ 签到：{result['sign_in']}")
+        else:
+            message_lines.append(f"❌ 签到：{result['sign_in']}")
+            failure_count += 1
+
+        for i, draw_msg in enumerate(result['draws']):
+            draw_ok = result['draw_successes'][i]
+
+            if draw_ok:
+                message_lines.append(f"🎉 抽奖{i + 1}：{draw_msg}")
+            else:
+                message_lines.append(f"⚠️ 抽奖{i + 1}：{draw_msg}")
+                failure_count += 1
+
+        if result['login_success'] and result['sign_in_success'] \
+                and all(result['draw_successes']):
+            success_count += 1
+
+        message_lines.append("")
+
+    message_lines.extend([
+        "━━━━━━━━━━━━━━",
+        f"✅ 全部正常账号：{success_count}",
+        f"⚠️ 存在异常账号/操作：{failure_count}",
+        f"⏱️ 运行时间：{duration.total_seconds():.2f} 秒"
+    ])
+
+    send_telegram_message("\n".join(message_lines))
 
 def main():
     """主程序"""
@@ -299,12 +393,14 @@ def main():
     print()
 
     # 处理每个账户
+    all_results = []
     for i, (username, password) in enumerate(accounts, 1):
         account_id = f"账户{i}"
         print(f"## {account_id}")
 
         bot = TianYiCloudBot(username, password, account_id)
         results = bot.run()
+        all_results.append(results)
 
         # 输出结果摘要
         print(f"### 执行结果")
@@ -334,6 +430,9 @@ def main():
     print(f"- **运行时长**: {duration.total_seconds():.2f} 秒")
     print()
     print("✅ **所有账户处理完成！**")
+
+    # 发telegram消息
+    send_telegram_results(all_results)
 
 
 if __name__ == "__main__":
