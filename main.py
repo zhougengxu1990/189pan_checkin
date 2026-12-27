@@ -135,15 +135,14 @@ class TianYiCloudBot:
             redirect_url = match.group()
             response = self.session.get(redirect_url)
 
-            # 提取登录页面href
-            pattern = r"<a id=\"j-tab-login-link\"[^>]*href=\"([^\"]+)\""
-            match = re.search(pattern, response.text)
-            if not match:
-                print("没有找到登录链接")
-                return False
+            # 修复页面跳转href获取
+            if "/index.html" in response.url:
+                login_page_url = response.url.replace("/index.html", "/login.html")
+            else:
+                login_page_url = response.url
+            
 
-            href = match.group(1)
-            response = self.session.get(href)
+            response = self.session.get(login_page_url)
 
             # 提取登录参数
             login_params = self._extract_login_params(response.text)
@@ -253,7 +252,7 @@ class TianYiCloudBot:
         # 签到
         sign_success, sign_msg = self.sign_in()
         results['sign_in'] = sign_msg
-        results['sign_in_success'] = True
+        results['sign_in_success'] = sign_success
 
         # 抽奖
         for i, draw_url in enumerate(Config.DRAW_URLS, 1):
@@ -313,6 +312,9 @@ def send_telegram_message(message: str) -> bool:
 
         result = response.json()
         if not result.get("ok"):
+            
+            print(f"[Telegram] HTTP {response.status_code}")
+            print(f"[Telegram] API 返回: {response.text}")
             raise RuntimeError(result.get("description", "发送失败"))
 
         print("[Telegram] 通知发送成功")
@@ -375,7 +377,7 @@ def send_telegram_results(all_results: []) -> bool:
         f"⚠️ 存在异常账号/操作：{failure_count}"
     ])
 
-    send_telegram_message("\n".join(message_lines))
+    return send_telegram_message("\n".join(message_lines))
 
 def main():
     """主程序"""
