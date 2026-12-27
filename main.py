@@ -324,6 +324,7 @@ def do_send_telegram_message(message: str) -> bool:
 
 def send_telegram_results(all_results: []) -> bool:
     # Telegram 通知汇总
+    end_time = datetime.now()
     message_lines = [
         "☁️ 天翼云盘签到结果",
         f"📅 时间：{end_time.strftime('%Y-%m-%d %H:%M:%S')}",
@@ -371,8 +372,7 @@ def send_telegram_results(all_results: []) -> bool:
     message_lines.extend([
         "━━━━━━━━━━━━━━",
         f"✅ 全部正常账号：{success_count}",
-        f"⚠️ 存在异常账号/操作：{failure_count}",
-        f"⏱️ 运行时间：{duration.total_seconds():.2f} 秒"
+        f"⚠️ 存在异常账号/操作：{failure_count}"
     ])
 
     send_telegram_message("\n".join(message_lines))
