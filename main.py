@@ -120,7 +120,7 @@ class TianYiCloudBot:
         except (IndexError, AttributeError) as e:
             raise Exception(f"提取登录参数失败: {e}")
 
-    def _rsakey() -> Dict[str, str]:
+    def _rsakey(self) -> Dict[str, str]:
         # 2026-12：从接口动态获取 RSA 公钥及加密前缀
         rsa_pre = "{RSA}"
         try:
@@ -311,7 +311,7 @@ class TianYiCloudBot:
 
             draw_success, draw_msg = self.draw_prize(i, draw_url)
             results['draws'].append(draw_msg)
-            results['draw_success'].append(draw_success)
+            results['draw_successes'].append(draw_success)
 
         return results
 
