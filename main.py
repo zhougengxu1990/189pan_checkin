@@ -305,13 +305,13 @@ class TianYiCloudBot:
         results['sign_in_success'] = sign_success
 
         # 抽奖
-        for i, draw_url in enumerate(Config.DRAW_URLS, 1):
-            if i > 1:  # 第一次抽奖后等待5秒
-                time.sleep(5)
+        # for i, draw_url in enumerate(Config.DRAW_URLS, 1):
+        #     if i > 1:  # 第一次抽奖后等待5秒
+        #         time.sleep(5)
 
-            draw_success, draw_msg = self.draw_prize(i, draw_url)
-            results['draws'].append(draw_msg)
-            results['draw_successes'].append(draw_success)
+        #     draw_success, draw_msg = self.draw_prize(i, draw_url)
+        #     results['draws'].append(draw_msg)
+        #     results['draw_successes'].append(draw_success)
 
         return results
 
@@ -358,14 +358,18 @@ def send_telegram_message(message: str) -> bool:
             },
             timeout=15
         )
-        response.raise_for_status()
-
-        result = response.json()
-        if not result.get("ok"):
-            
+        
+        try:
+            result = response.json()
+        except ValueError:
             print(f"[Telegram] HTTP {response.status_code}")
-            print(f"[Telegram] API 返回: {response.text}")
-            raise RuntimeError(result.get("description", "发送失败"))
+            print(f"[Telegram] 非JSON响应：{response.text[:1000]}")
+            return False
+
+        if not response.ok or not result.get("ok"):
+            print(f"[Telegram] HTTP {response.status_code}")
+            print(f"[Telegram] 错误详情：{result.get('description', response.text)}")
+            return False
 
         print("[Telegram] 通知发送成功")
         return True
