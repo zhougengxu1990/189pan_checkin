@@ -7,7 +7,7 @@ import rsa
 import requests
 import os
 import sys
-from urllib.parse import urlparse, prse_qs
+from urllib.parse import urlparse, parse_qs
 from datetime import datetime
 from typing import List, Dict, Optional, Tuple
 from dotenv import load_dotenv
