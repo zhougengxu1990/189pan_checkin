@@ -194,9 +194,9 @@ class TianYiCloudBot:
             self.session.headers.update({"lt": lt})
 
             # 获取rsakey
-            rsakey = rsakey()
-            j_rsakey = rsakey['j_rsakey']
-            rsa_pre = rsakey['rsa_pre']
+            rsakey_dict = rsakey()
+            j_rsakey = rsakey_dict['j_rsakey']
+            rsa_pre = rsakey_dict['rsa_pre']
 
             # RSA加密用户名和密码
             encrypted_username = CryptoUtils.rsa_encode(j_rsakey, self.username)
