@@ -107,17 +107,51 @@ class TianYiCloudBot:
             lt = re.findall(r'lt = "(.+?)"', html)[0]
             return_url = re.findall(r"returnUrl= '(.+?)'", html)[0]
             param_id = re.findall(r'paramId = "(.+?)"', html)[0]
-            j_rsakey = re.findall(r'j_rsaKey" value="(\S+)"', html, re.M)[0]
+            # j_rsakey = re.findall(r'j_rsaKey" value="(\S+)"', html, re.M)[0]
 
             return {
                 'captchaToken': captcha_token,
                 'lt': lt,
                 'returnUrl': return_url,
                 'paramId': param_id,
-                'j_rsakey': j_rsakey
+                # 'j_rsakey': j_rsakey
             }
         except (IndexError, AttributeError) as e:
             raise Exception(f"提取登录参数失败: {e}")
+
+    def rsakey() -> Dict[str, str]:
+        # 2026-12：从接口动态获取 RSA 公钥及加密前缀
+        rsa_pre = "{RSA}"
+        try:
+            conf_url = "https://open.e.189.cn/api/logbox/config/encryptConf.do"
+
+            r = self.session.post(
+                conf_url,
+                data={"appId": "cloud"},
+                headers=Config.LOGIN_HEADERS,
+                timeout=10
+            )
+            r.raise_for_status()
+
+            enc_conf = r.json()
+            enc_data = enc_conf.get("data") or {}
+
+            if str(enc_conf.get("result", -1)) != "0" or not enc_data.get("pubKey"):
+                print(
+                    f"❌ 错误：获取RSA配置失败 - "
+                    f"{enc_conf.get('msg', '未知错误')}"
+                )
+                return False
+
+            j_rsakey = enc_data["pubKey"]
+            rsa_pre = enc_data.get("pre") or "{RSA}"
+            return {
+                "j_rsakey": j_rsakey,
+                "rsa_pre": rsa_pre
+            }
+        except Exception as e:
+            print(f"❌ 错误：获取RSA密钥失败 - {e}")
+            return {}
 
     def login(self) -> bool:
         """登录天翼云盘"""
@@ -148,16 +182,21 @@ class TianYiCloudBot:
             login_params = self._extract_login_params(response.text)
             self.session.headers.update({"lt": login_params['lt']})
 
+            # 获取rsakey
+            rsakey = rsakey()
+            j_rsakey = rsakey['j_rsakey']
+            rsa_pre = rsakey['rsa_pre']
+
             # RSA加密用户名和密码
-            encrypted_username = CryptoUtils.rsa_encode(login_params['j_rsakey'], self.username)
-            encrypted_password = CryptoUtils.rsa_encode(login_params['j_rsakey'], self.password)
+            encrypted_username = CryptoUtils.rsa_encode(j_rsakey, self.username)
+            encrypted_password = CryptoUtils.rsa_encode(j_rsakey, self.password)
 
             # 构建登录数据
             login_data = {
                 "appKey": "cloud",
                 "accountType": '01',
-                "userName": f"{{RSA}}{encrypted_username}",
-                "password": f"{{RSA}}{encrypted_password}",
+                "userName": f"{rsa_pre}{encrypted_username}",
+                "password": f"{rsa_pre}{encrypted_password}",
                 "validateCode": "",
                 "captchaToken": login_params['captchaToken'],
                 "returnUrl": login_params['returnUrl'],
