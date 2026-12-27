@@ -7,6 +7,7 @@ import rsa
 import requests
 import os
 import sys
+from urllib.parse import urlparse, prse_qs
 from datetime import datetime
 from typing import List, Dict, Optional, Tuple
 from dotenv import load_dotenv
@@ -169,18 +170,28 @@ class TianYiCloudBot:
             redirect_url = match.group()
             response = self.session.get(redirect_url)
 
-            # 修复页面跳转href获取
-            if "/index.html" in response.url:
-                login_page_url = response.url.replace("/index.html", "/login.html")
-            else:
-                login_page_url = response.url
-            
+            a_url=response.url;
+            # 从url提取参数
+            parsed = urlparse(a_url)
+            params = {
+                k: v[0]
+                for k, v in parse_qs(parsed.query).items()
+            }
 
-            response = self.session.get(login_page_url)
-
-            # 提取登录参数
-            login_params = self._extract_login_params(response.text)
-            self.session.headers.update({"lt": login_params['lt']})
+            # POST appConf.do 获取登录令牌
+            r = self.session.post("https://open.e.189.cn/api/logbox/oauth2/wap/appConf.do",
+                    params=params, timeout=10)
+            conf = r.json()
+            if conf.get('result', '-1') != '0':
+                print(f"&#10060; 错误：获取登录配置失败 - {conf.get('msg', '未知错误')}")
+                return False
+    
+            data = conf['data']
+            lt = data['lt']
+            returnUrl = data['returnUrl']
+            paramId = data['paramId']
+            accountType = data.get('accountType', '02')
+            self.session.headers.update({"lt": lt})
 
             # 获取rsakey
             rsakey = rsakey()
@@ -194,14 +205,14 @@ class TianYiCloudBot:
             # 构建登录数据
             login_data = {
                 "appKey": "cloud",
-                "accountType": '01',
+                "accountType": accountType,
                 "userName": f"{rsa_pre}{encrypted_username}",
                 "password": f"{rsa_pre}{encrypted_password}",
                 "validateCode": "",
-                "captchaToken": login_params['captchaToken'],
-                "returnUrl": login_params['returnUrl'],
+                "captchaToken": "",
+                "returnUrl": lreturnUrl,
                 "mailSuffix": "@189.cn",
-                "paramId": login_params['paramId']
+                "paramId": paramId
             }
 
             # 提交登录
