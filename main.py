@@ -120,7 +120,7 @@ class TianYiCloudBot:
         except (IndexError, AttributeError) as e:
             raise Exception(f"提取登录参数失败: {e}")
 
-    def rsakey() -> Dict[str, str]:
+    def _rsakey() -> Dict[str, str]:
         # 2026-12：从接口动态获取 RSA 公钥及加密前缀
         rsa_pre = "{RSA}"
         try:
@@ -194,7 +194,7 @@ class TianYiCloudBot:
             self.session.headers.update({"lt": lt})
 
             # 获取rsakey
-            rsakey_dict = rsakey()
+            rsakey_dict = self._rsakey()
             j_rsakey = rsakey_dict['j_rsakey']
             rsa_pre = rsakey_dict['rsa_pre']
 
@@ -210,7 +210,7 @@ class TianYiCloudBot:
                 "password": f"{rsa_pre}{encrypted_password}",
                 "validateCode": "",
                 "captchaToken": "",
-                "returnUrl": lreturnUrl,
+                "returnUrl": returnUrl,
                 "mailSuffix": "@189.cn",
                 "paramId": paramId
             }
