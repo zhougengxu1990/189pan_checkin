@@ -289,7 +289,7 @@ def load_accounts() -> List[Tuple[str, str]]:
     return list(zip(usernames, passwords))
 
 # 发送telegram消息
-def do_send_telegram_message(message: str) -> bool:
+def send_telegram_message(message: str) -> bool:
     """发送 Telegram 通知；未配置时自动跳过"""
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()

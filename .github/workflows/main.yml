@@ -47,48 +47,10 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run checkin
-        id: checkin
-        run: |
-          # 执行签到并生成页面
-          {
-            echo "# 天翼云盘签到记录"
-            echo ""
-            echo "[![签到状态](https://github.com/${{ github.repository }}/actions/workflows/main.yml/badge.svg)](https://github.com/${{ github.repository }}/actions/workflows/main.yml) [![项目主页](https://img.shields.io/badge/GitHub-项目主页-blue?logo=github)](https://github.com/${{ github.repository }})"
-            echo ""
-            echo "**最后更新:** $(date '+%Y-%m-%d %H:%M:%S %Z')"
-            echo ""
-            echo "## 快速导航"
-            echo ""
-            echo "- 🔄 [查看Action运行记录](https://github.com/${{ github.repository }}/actions)"
-            echo "- 📋 [查看最新运行](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})"
-            echo "- 🏠 [返回项目主页](https://github.com/${{ github.repository }})"
-            echo "- ⚙️ [手动触发签到](https://github.com/${{ github.repository }}/actions/workflows/main.yml)"
-            echo ""
-            echo "## 签到详情"
-            echo ""
-            python3 ./main.py 2>&1 || echo "签到脚本执行出错"
-          } | tee index.md
-          
-          # 检查签到是否成功（检查输出中是否包含成功标识）
-          if grep -q "所有账户处理完成" index.md; then
-            echo "success=true" >> $GITHUB_OUTPUT
-          else
-            echo "success=false" >> $GITHUB_OUTPUT
-          fi
         env:
           TYYP_USERNAME: ${{ secrets.TYYP_USERNAME }}
           TYYP_PSW: ${{ secrets.TYYP_PSW }}
-
-      - name: Set commit message
-        id: commit_msg
-        run: echo "message=🤖 自动签到更新 $(date '+%Y-%m-%d %H:%M:%S')" >> $GITHUB_OUTPUT
-
-      - name: Commit changes
-        if: always()
-        uses: stefanzweifel/git-auto-commit-action@v5
-        with:
-          commit_message: ${{ steps.commit_msg.outputs.message }}
-          file_pattern: 'index.md'
-          commit_options: '--no-verify'
-          skip_dirty_check: true
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python main.py
 
